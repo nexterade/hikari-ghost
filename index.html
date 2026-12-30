@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<title>HIKARI ./GHOST</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button type="button" id="back" aria-label="Back" title="Back" hidden>‹</button>
+  <a id="brand" href="#"><img src="icon.svg" alt="" width="26" height="26"><span>HIKARI <b>./GHOST</b></span></a>
+  <button type="button" id="smaller" title="Smaller text" aria-label="Smaller text">A−</button>
+  <button type="button" id="bigger" title="Larger text" aria-label="Larger text">A+</button>
+  <button type="button" id="theme" title="Theme" aria-label="Theme">◐</button>
+</header>
+<main id="main" aria-live="polite"></main>
+<form id="ask" role="search" hidden>
+  <input type="search" placeholder="Search words in all chats…" enterkeyhint="search" autocomplete="off" autocapitalize="off" aria-label="Search words in all chats">
+  <button type="submit" title="Search" aria-label="Search">↑</button>
+</form>
+<div id="zoom" hidden><img alt=""></div>
+<div id="toast" role="status" hidden></div>
+<script src="md.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

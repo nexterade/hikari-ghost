@@ -10,11 +10,12 @@ val webAssets = layout.projectDirectory.dir("build-input/assets")
 val pySources = layout.projectDirectory.dir("build-input/python")
 delete(webAssets, pySources)
 copy {
-    from(repo) { include("index.html", "app.js", "md.js", "app.css", "icon.svg", "VERSION") }
+    from(repo) { include("index.html", "core.js", "look.js", "export.js", "md.js", "app.js",
+        "desk.css", "app.css", "icon.svg", "VERSION", "fonts/**") }
     into(webAssets.dir("web"))
 }
 copy {
-    from(repo) { include("ghost.py", "chats.py") }
+    from(repo) { include("ghost.py") }
     into(pySources)
 }
 

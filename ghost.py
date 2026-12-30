@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""HIKARI ./GHOST: read your ChatGPT data export on your own device.
+"""HIKARI ./GHOST: the optional local server.
+
+The page reads exports by itself (open index.html and pick a file). This server only
+adds browsing your folders, so an export can be opened without picking it again.
 
   python ghost.py [folder or export] [port] [--no-browser]
   python ghost.py --install        add the `hikari-ghost` command
@@ -7,10 +10,8 @@
 The server only reads. It listens on 127.0.0.1, never writes to your files and
 never contacts another host.
 """
-import argparse, hmac, http.cookies, http.server, json, os, shlex, shutil, subprocess, sys
-import threading, time, urllib.parse, webbrowser
-
-import chats
+import argparse, hmac, http.cookies, http.server, json, os, re, shlex, subprocess, shutil, sys
+import threading, time, urllib.parse, webbrowser, zipfile, zlib
 
 APP = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.getcwd()
@@ -18,13 +19,15 @@ TOKEN = None                        # set by the Android app: every request must
 WINDOWS = os.name == 'nt'
 DEFAULT = '/storage/emulated/0'
 LOCAL_HOSTS = ('localhost', '127.0.0.1', '[::1]', '::1')
+EXPORT = re.compile(r'(^|/)conversations(-\d+)?\.json$', re.I)
 SKIP_DIRS = {'node_modules', '__pycache__', 'Android', 'AppData', 'Library'}
 # the only app files that are served
-STATIC = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
-          '/md.js': ('md.js', 'text/javascript'), '/app.css': ('app.css', 'text/css'),
+STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/index.html': ('index.html', 'text/html; charset=utf-8'),
           '/icon.svg': ('icon.svg', 'image/svg+xml')}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-       "media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+STATIC.update({'/' + n: (n, 'text/javascript; charset=utf-8') for n in ('core.js', 'look.js', 'export.js', 'md.js', 'app.js')})
+STATIC.update({'/' + n: (n, 'text/css; charset=utf-8') for n in ('desk.css', 'app.css')})
+STATIC.update({'/fonts/' + n: ('fonts/' + n, 'font/woff') for n in
+               ('roboto-400.woff', 'roboto-700.woff', 'jetbrains-mono-400.woff', 'jetbrains-mono-700.woff')})
 
 
 def read_version():
@@ -56,6 +59,36 @@ def relative(full):
     return '' if rel == '.' else rel
 
 
+def looks_like_export(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            return any(EXPORT.search(n) and not n.startswith('__MACOSX/') for n in z.namelist())
+    except (OSError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error):
+        return False
+
+
+def export_files(rel, depth=3, limit=20000):
+    """Every file of an unpacked export, so the page can find the attachments."""
+    top = local_path(rel)
+    if not top or not os.path.isdir(top):
+        return None
+    out = []
+    for folder, dirs, files in os.walk(top):
+        dirs[:] = [] if folder[len(top):].count(os.sep) >= depth else [d for d in dirs if not d.startswith('.')]
+        for name in files:
+            full = os.path.join(folder, name)
+            if name.startswith('.') or not inside(ROOT, os.path.realpath(full)):
+                continue
+            try:
+                size = os.path.getsize(full)
+            except OSError:
+                continue
+            out.append({'p': relative(full), 'name': name, 'size': size})
+            if len(out) >= limit:
+                return {'files': out}
+    return {'files': out}
+
+
 def entry(e, kind):
     st = e.stat()
     return {'p': relative(e.path), 'name': e.name, 'kind': kind,
@@ -78,7 +111,7 @@ def listing(rel):
                         items.append(entry(e, 'folder'))
                     elif e.name.lower().endswith('.zip'):
                         items.append(entry(e, 'zip'))
-                    elif chats.EXPORT.search(e.name):
+                    elif EXPORT.search(e.name):
                         items.append(entry(e, 'json'))
                 except OSError:
                     continue
@@ -112,10 +145,10 @@ def scan(seconds=6.0, depth=3, limit=40):
                 if e.is_dir(follow_symlinks=False):
                     if level < depth and e.name not in SKIP_DIRS:
                         queue.append((e.path, level + 1))
-                elif chats.EXPORT.search(e.name) and e.is_file(follow_symlinks=False):
+                elif EXPORT.search(e.name) and e.is_file(follow_symlinks=False):
                     unpacked += e.stat().st_size
                 elif e.name.lower().endswith('.zip') and e.is_file(follow_symlinks=False) \
-                        and chats.looks_like_export(e.path):
+                        and looks_like_export(e.path):
                     found.append(entry(e, 'zip'))
             except OSError:
                 continue
@@ -178,14 +211,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if u.path in STATIC:
             return self.send_static(*STATIC[u.path])
         if u.path == '/api/info':
-            return self.send_json(200, {'version': VERSION, 'root': ROOT})
+            return self.send_json(200, {'app': 'ghost', 'version': VERSION, 'root': ROOT})
         if u.path == '/api/scan':
             return self.send_json(200, scan())
-        if u.path == '/api/ls':
-            res = listing(arg('p'))
+        if u.path == '/api/stat':
+            full = local_path(arg('p'))
+            if not full:
+                return self.send_json(404, {'error': 'File not found'})
+            st = os.stat(full)
+            return self.send_json(200, {'dir': os.path.isdir(full), 'size': st.st_size, 'time': st.st_mtime})
+        if u.path in ('/api/ls', '/api/tree'):
+            res = (listing if u.path == '/api/ls' else export_files)(arg('p'))
             return self.send_json(200, res) if res else self.send_json(404, {'error': 'Folder not found'})
-        if u.path in ('/api/chats', '/api/chat', '/api/chatfind', '/api/chatfile'):
-            return self.chat_api(u.path, arg)
+        if u.path == '/file':
+            return self.send_file(arg('p'))
         return self.send_error(404)
 
     def send_static(self, name, kind):
@@ -195,55 +234,45 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except OSError:
             return self.send_error(404)
         self.send_response(200)
-        self.send_header('Content-Type', kind + '; charset=utf-8')
+        self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(data)))
-        if name == 'index.html':
-            self.send_header('Content-Security-Policy', CSP)
         self.end_headers()
         self.wfile.write(data)
 
-    def chat_api(self, path, arg):
-        full = local_path(arg('path'))
-        if not full:
-            return self.send_json(404, {'error': 'File not found'})
-        try:
-            export = chats.open_export(full, ROOT)
-            if path == '/api/chats':
-                return self.send_json(200, chats.listing(export))
-            if path == '/api/chat':
-                i = arg('i')
-                return self.send_json(200, chats.chat(export, int(i) if i.isdecimal() and len(i) < 9 else -1))
-            if path == '/api/chatfind':
-                return self.send_json(200, chats.search(export, arg('q')[:200]))
-        except chats.ChatError as e:
-            return self.send_json(422, {'error': str(e)})
-        return self.chat_file(export, arg('id'))
-
-    def chat_file(self, export, key):
-        if key not in export.assets:
+    def send_file(self, rel):
+        """Bytes of a file under the root, whole or one range. Never shown by the browser itself."""
+        full = local_path(rel)
+        if not full or not os.path.isfile(full):
             return self.send_error(404)
         try:
-            f, size = export.open_asset(key)
-        except chats.BROKEN:
+            f = open(full, 'rb')
+        except OSError:
             return self.send_error(404)
         with f:
-            try:
-                head = f.read(16)
-            except chats.BROKEN:
-                return self.send_error(404)
-            kind = chats.sniff(head)
-            self.send_response(200)
-            self.send_header('Content-Type', kind)
-            self.send_header('Content-Length', str(size))
+            size = os.fstat(f.fileno()).st_size
+            a, b = 0, size - 1
+            m = re.fullmatch(r'bytes=(\d{1,15})-(\d{0,15})', self.headers.get('Range', '').strip())
+            if m:
+                a = int(m.group(1))
+                b = min(int(m.group(2)), b) if m.group(2) else b
+                if a > b:
+                    return self.send_error(416)
+            self.send_response(206 if m else 200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Disposition', 'attachment')
             self.send_header('Content-Security-Policy', 'sandbox')
-            if kind == 'application/octet-stream':
-                self.send_header('Content-Disposition', 'attachment')
+            self.send_header('Content-Length', str(b - a + 1))
+            if m:
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, b, size))
             self.end_headers()
-            try:
-                self.wfile.write(head)
-                shutil.copyfileobj(f, self.wfile)
-            except chats.BROKEN:
-                self.close_connection = True
+            f.seek(a)
+            left = b - a + 1
+            while left > 0:
+                data = f.read(min(left, 1 << 16))
+                if not data:
+                    break
+                self.wfile.write(data)
+                left -= len(data)
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -319,7 +348,7 @@ def install():
 
 def main():
     global ROOT
-    ap = argparse.ArgumentParser(prog='hikari-ghost', description='HIKARI ./GHOST: ChatGPT export reader')
+    ap = argparse.ArgumentParser(prog='hikari-ghost', description='HIKARI ./GHOST: optional local server')
     ap.add_argument('path', nargs='?', help='folder to look in, or the export itself (zip or conversations.json)')
     ap.add_argument('port', nargs='?', type=int, help='port (default 8090)')
     ap.add_argument('--no-browser', action='store_true', help='do not open the browser automatically')
@@ -332,7 +361,7 @@ def main():
     start = ''
     if os.path.isfile(target):
         ROOT = os.path.dirname(target)
-        start = '#/o/' + urllib.parse.quote(os.path.basename(target), safe='')
+        start = '#/open/' + urllib.parse.quote(os.path.basename(target), safe='')
     elif os.path.isdir(target):
         ROOT = target
     else:

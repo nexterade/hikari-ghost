@@ -25,7 +25,7 @@ window.md=(()=>{
         const f=m[1],code=[];i++;
         while(i<L.length&&!L[i].trim().startsWith(f))code.push(L[i++]);
         i++;
-        o.push('<div class="code"><div><span>'+esc(m[2]||'code')+'</span><button type="button" data-code>Copy</button></div><pre><code>'+esc(code.join('\n'))+'</code></pre></div>');continue;
+        o.push('<div class="g-code"><div><span>'+esc(m[2]||'code')+'</span><button type="button" data-code>Copy</button></div><pre><code>'+esc(code.join('\n'))+'</code></pre></div>');continue;
       }
       if(!l.trim()){i++;continue}
       if(m=l.match(HEAD)){const n=Math.min(m[1].length+2,6);o.push('<h'+n+'>'+inline(m[2])+'</h'+n+'>');i++;continue}
@@ -37,7 +37,7 @@ window.md=(()=>{
       if(l.includes('|')&&i+1<L.length&&L[i+1].includes('-')&&SEP.test(L[i+1])){
         const head=cells(l),rows=[];i+=2;
         while(i<L.length&&L[i].trim()&&L[i].includes('|'))rows.push(cells(L[i++]));
-        o.push('<div class="table"><table><thead><tr>'+head.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+head.map((_,k)=>'<td>'+inline(r[k]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');continue;
+        o.push('<div class="g-table"><table><thead><tr>'+head.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+head.map((_,k)=>'<td>'+inline(r[k]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');continue;
       }
       if((m=l.match(ITEM))&&depth<6){
         const base=m[1].length,ordered=/\d/.test(m[2]),items=[],from=ordered?parseInt(m[2],10):1;

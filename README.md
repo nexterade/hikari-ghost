@@ -2,15 +2,15 @@
 <h1 align="center">HIKARI ./GHOST</h1>
 <p align="center">Read your ChatGPT export on your own device.</p>
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.0-c5ee34?style=flat-square" alt="version 1.0.0">
+  <img src="https://img.shields.io/badge/version-1.1.0-c5ee34?style=flat-square" alt="version 1.1.0">
   <img src="https://img.shields.io/badge/license-MIT-c5ee34?style=flat-square" alt="MIT">
 </p>
 
-A data export can be hundreds of megabytes, and the `chat.html` inside it struggles on a phone. GHOST reads the export where it lies and sends the browser one chat at a time.
+A data export can be hundreds of megabytes, and the `chat.html` inside it struggles on a phone. GHOST reads the zip as it is, right in the browser, and only draws the chat you open. No terminal, no server, no upload.
 
-| Chats | One chat | Search |
-|---|---|---|
-| ![List of chats](docs/list.png) | ![A chat](docs/chat.png) | ![Search results](docs/search.png) |
+| Home | Chats | One chat | Search |
+|---|---|---|---|
+| ![Home](docs/home.png) | ![List of chats](docs/list.png) | ![A chat](docs/chat.png) | ![Search results](docs/search.png) |
 
 *Screenshots use made-up example data.*
 
@@ -18,40 +18,39 @@ A data export can be hundreds of megabytes, and the `chat.html` inside it strugg
 
 In ChatGPT: **Settings, Data controls, Export data**. The link arrives by email. Save the zip in your Download folder; there is no need to unpack it.
 
-## Quick start
+## Quick start (no terminal)
 
-You need Python 3 and a browser. Download the zip from [Releases](https://github.com/nexterade/hikari-ghost/releases) and unpack it, or `git clone https://github.com/nexterade/hikari-ghost`.
+1. Download **`ghost.html`** from [Releases](https://github.com/nexterade/hikari-ghost/releases).
+2. Open it in your browser (Chrome, Edge, Firefox or Safari, from 2023 or newer).
+3. Tap **Open export** and pick the zip.
 
-**Android (Termux)**
+The same page works from any static host, such as GitHub Pages: nothing is sent anywhere. On Android there is also the [app](android/README.md).
+
+## Optional: local server
+
+With Python, the page can also browse your folders and find exports, so you do not have to pick the file again.
 
 ```sh
-pkg install python
-termux-setup-storage      # once, so your Download folder can be read
-sh install.sh
-hikari-ghost
+pkg install python && termux-setup-storage   # Android (Termux), once
+sh install.sh                                # adds the `hikari-ghost` command
+hikari-ghost                                 # or: hikari-ghost ~/Downloads/export.zip 9000
 ```
 
 **Linux** `sh start-linux.sh` · **macOS** double-click `start-mac.command` · **Windows** double-click `start-windows.bat`, or drop the export zip on it.
 
-**Android app (APK)** without Termux: see [android/README.md](android/README.md).
-
-```sh
-hikari-ghost                              # looks for exports in shared storage (Termux) or here
-hikari-ghost ~/Downloads                  # look in this folder
-hikari-ghost ~/Downloads/export.zip 9000  # open this export, on port 9000
-```
-
 ## What you see
 
-- Exports found up to three folders deep, then a folder browser.
+- A Home screen, a sidebar with chat titles, open chats as tabs, and the history of opened exports.
 - Chats by month, newest first. The bar at the bottom searches all of them and jumps to the message.
 - Pictures, audio and attached files. In the Android app, files are saved to `Download/HikariGhost`.
 - Only the version of a chat that was on screen; hidden prompts, reasoning and tool calls are left out.
+- Themes, accents, paper or animated backgrounds and fonts, as in [HIKARI ./DESK](https://github.com/nexterade/hikari-desk).
 
 ## Privacy
 
-- The server only reads. It cannot change or delete your files.
-- It listens on `127.0.0.1` and the page may only talk to it: no fonts, scripts or pictures are loaded from the web. A link leaves your device only when you tap it.
+- The export is read inside your browser. Nothing is uploaded and no script, font or picture is loaded from the web. A link leaves your device only when you tap it.
+- To reopen quickly, the **text** of opened chats is kept in this browser. Turn it off or erase it under Settings, Privacy.
+- The optional server only reads, and listens on `127.0.0.1`.
 - HTML in messages is shown as text.
 
 See [SECURITY.md](SECURITY.md).
@@ -59,20 +58,24 @@ See [SECURITY.md](SECURITY.md).
 ## Limits
 
 - Made for the ChatGPT export format (`conversations*.json`). Other services are not supported.
-- Up to 256 MB of conversation JSON; attachments can be any size.
+- All conversation text is held in memory while open; a very large history may be too much for an old phone.
+- After a reload, pick the export again to see its attachments (not needed with the server).
 - Password-protected zips do not open.
 
 ## Development
 
 ```sh
 python -m unittest discover -s tests -v
+node --test tests/test_export.mjs
+python build.py          # rebuilds ghost.html after any change to the page
 ```
 
 | File | What it does |
 |---|---|
-| `ghost.py` | local read-only server, export search |
-| `chats.py` | reads the export format |
-| `app.js`, `md.js`, `app.css`, `index.html` | the page |
+| `export.js` | reads the zip and the export format |
+| `app.js`, `md.js`, `core.js`, `index.html`, `app.css` | the page |
+| `look.js`, `desk.css`, `fonts/` | the look, taken from HIKARI ./DESK |
+| `ghost.py` | optional read-only local server |
 | `android/` | Android app around the same files |
 
 ## License

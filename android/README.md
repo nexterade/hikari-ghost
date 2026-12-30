@@ -1,6 +1,6 @@
 # Android app (APK)
 
-The app runs `ghost.py` with [Chaquopy](https://chaquo.com/chaquopy/) and shows it in a WebView. Termux is not needed.
+The app shows the page in a WebView and runs `ghost.py` with [Chaquopy](https://chaquo.com/chaquopy/) for browsing folders. Termux is not needed.
 It needs Android 7 or newer on a 64-bit (arm64) phone.
 
 ## Build it on GitHub
@@ -59,6 +59,6 @@ Run the **apk** workflow again, uninstall the debug app once, and install the ne
 
 ## Notes
 
-- The app asks for "All files access" so it can find an export anywhere on the phone. Google Play restricts that permission; installing from GitHub is fine.
-- Attached files you tap are saved to `Download/HikariGhost`; a file that is already there is not replaced.
+- The app asks for "All files access" so it can find an export anywhere on the phone. **Open export** also opens the normal file picker. Google Play restricts that permission; installing from GitHub is fine.
+- Attached files up to 48 MB that you tap are saved to `Download/HikariGhost`; a file that is already there is not replaced.
 - The server inside the app listens on `127.0.0.1` and only answers the app itself.

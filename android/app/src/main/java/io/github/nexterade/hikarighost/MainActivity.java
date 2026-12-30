@@ -11,6 +11,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.CookieManager;
@@ -194,6 +196,22 @@ public class MainActivity extends Activity {
 
     /** An attachment goes to Download/HikariGhost; a file that is there is never replaced. */
     private class Saver {
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void pulse(int ms) {
+            Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (vibrator == null || !vibrator.hasVibrator() || ms <= 0) return;
+            int length = Math.min(ms, 80);
+            if (Build.VERSION.SDK_INT >= 26) {
+                int strength = vibrator.hasAmplitudeControl()
+                        ? Math.max(60, Math.min(255, length * 255 / 60))
+                        : VibrationEffect.DEFAULT_AMPLITUDE;
+                vibrator.vibrate(VibrationEffect.createOneShot(length, strength));
+            } else {
+                vibrator.vibrate(length);
+            }
+        }
+
         @JavascriptInterface
         public void save(String name, String base64) {
             try {

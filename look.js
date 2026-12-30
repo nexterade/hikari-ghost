@@ -265,7 +265,7 @@ const FX=(()=>{
   return{sync,running:()=>!!raf,color:()=>color,style:()=>key};
 })();
 /* one-tap looks: a background effect plus an accent */
-const PRESETS=[['shapes','hikari'],['shapes','neon'],['shapes','oled'],['shapes','ocean'],['circuit','neon'],['circuit','ocean'],['circuit','hikari'],['aurora','neon'],['aurora','ocean'],['aurora','hikari'],['particles','oled'],['particles','ocean'],['waves','neon'],['waves','ocean'],['waves','hikari']];
+const PRESETS=[['waves','neon'],['shapes','hikari'],['shapes','neon'],['shapes','oled'],['shapes','ocean'],['circuit','neon'],['circuit','ocean'],['circuit','hikari'],['aurora','neon'],['aurora','ocean'],['aurora','hikari'],['particles','oled'],['particles','ocean'],['waves','ocean'],['waves','hikari']];
 const FXN={shapes:'Shapes',circuit:'Circuit',aurora:'Aurora',particles:'Particles',waves:'Waves'};
 function thumb(fx,k){
   const c=THEMES[k][1],t=THEMES[k][2],bg=t?t[0]:'#101214';let p='';

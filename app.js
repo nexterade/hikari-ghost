@@ -3,8 +3,8 @@
      #/e/<id>/c/<i>         one chat               #/e/<id>/c/<i>/<m>/<word>  a search hit
      #/e/<id>/s/<word>      search results         #/open/<path>         a file of the local server */
 'use strict';
-const VERSION='1.1.0';
-const WHATSNEW=['No terminal needed: open the page or the app and pick your export','The look of HIKARI ./DESK: sidebar, tabs, Home, themes, papers and moving backgrounds','Opened exports are remembered on this device'];
+const VERSION='1.2.0';
+const WHATSNEW=['Fixed: chats with lists showed no messages','Neon Waves is the default look, with a neon icon','Vibration on tap (Settings, Layout)','A Back button while reading a chat or search results'];
 const out=$('#out'),empty=$('#empty'),ask=$('#ask'),qbox=ask.querySelector('input'),enc=encodeURIComponent,X=GhostExport;
 const APP=/HikariApp/.test(navigator.userAgent);
 const size=n=>n>=1048576?(n/1048576).toFixed(n<10485760?1:0)+' MB':n<1024?n+' B':(n/1024).toFixed(n<10240?1:0)+' KB';
@@ -76,7 +76,7 @@ async function openPath(path){
     const r=await readPath(path),p=r.path??path;
     return remember('s:'+p,r.name,r.bytes,r.data,{path:p,stamp:r.stamp});
   });
-  if(m){history.replaceState(null,'',hrefE(m.id));route()}
+  if(m){history.replaceState(history.state,'',hrefE(m.id));route()}
 }
 /* the chats of a known export: from memory, from this browser, or from the file again */
 async function getExport(id){
@@ -144,7 +144,11 @@ function fileHtml(data,f){
   if(audio)return '<audio controls data-asset="'+ea(f.id)+'"></audio>';
   return '<button type="button" class="g-file" data-save="'+ea(f.id)+'" data-name="'+ea(name)+'">📎 '+esc(name)+' <small>'+size(have.size)+'</small></button>';
 }
-const msgHtml=(data,m,n)=>'<article class="g-msg '+(m.r==='user'?'me':'ai')+'" data-m="'+n+'">'+(m.f.length?'<div class="g-files">'+m.f.map(f=>fileHtml(data,f)).join('')+'</div>':'')+
+function msgHtml(data,m,n){
+  try{return richMsg(data,m,n)}
+  catch(e){console.warn(e);return '<article class="g-msg '+(m.r==='user'?'me':'ai')+'" data-m="'+n+'"><div class="g-bub"><p>'+esc(String(m.x)).replace(/\n/g,'<br>')+'</p></div></article>'}
+}
+const richMsg=(data,m,n)=>'<article class="g-msg '+(m.r==='user'?'me':'ai')+'" data-m="'+n+'">'+(m.f.length?'<div class="g-files">'+m.f.map(f=>fileHtml(data,f)).join('')+'</div>':'')+
   (m.x?'<div class="g-bub">'+md(m.x)+'</div>':'')+'<div class="g-foot">'+(m.r==='user'?'You':'ChatGPT')+(m.t?' · '+esc(clock(m.t)):'')+(m.x?' <button type="button" data-copy="'+n+'">Copy</button>':'')+'</div></article>';
 
 /* attachments are read only when they come near the screen */
@@ -183,7 +187,7 @@ function chatView(me,m,data,i,target,word){
   if(!c){out.innerHTML=title('No such chat');return}
   if(!tabs.some(t=>t.e===m.id&&t.i===i)){tabs.push({e:m.id,i,title:c.title});if(tabs.length>12)tabs.shift();saveUi()}
   view.i=i;
-  out.innerHTML=title(c.title,[day(c.time),c.msgs.length+' messages',m.name].filter(Boolean).join(' · '))+'<div id="msgs"></div>';
+  out.innerHTML=backBar+title(c.title,[day(c.time),c.msgs.length+' messages',m.name].filter(Boolean).join(' · '))+'<div id="msgs"></div>';
   const box=$('#msgs');let at=0,last='';
   const more=count=>{
     let h='';
@@ -216,10 +220,16 @@ function mark(el,word){
 const plain=s=>s.replace(/```\w*|`|\*\*/g,'');
 function results(m,data,q){
   const r=X.search(data.chats,q);
-  out.innerHTML=title('Search: '+q,r.total?r.total+(r.total===1?' match':' matches')+(r.total>r.hits.length?', showing the first '+r.hits.length:''):'No matches')+
+  out.innerHTML=backBar+title('Search: '+q,r.total?r.total+(r.total===1?' match':' matches')+(r.total>r.hits.length?', showing the first '+r.hits.length:''):'No matches')+
     r.hits.map(h=>card(hrefC(m.id,h.i)+(h.m<0?'':'/'+h.m+'/'+enc(q)),h.title,esc(plain(h.pre))+'<mark>'+esc(h.hit)+'</mark>'+esc(plain(h.post)),[h.m<0?'Title':h.r==='user'?'You':'ChatGPT',day(h.t)].filter(Boolean).join(' · '))).join('');
   scrollTo(0,scrolls.get(shown)||0);
 }
+
+const backBar='<div class="g-back"><button type="button" data-a="back" aria-label="Back">‹ Back</button></div>';
+/* how many steps back stay inside the app */
+let step=(history.state&&history.state.n)||0;
+if(!history.state)history.replaceState({n:0},'');
+const back=()=>step>0?history.back():go(view?hrefE(view.id):'');
 
 /* ---- routing ---- */
 const scrolls=new Map();
@@ -254,7 +264,7 @@ function find(){
   const q=qbox.value.trim(),base=hrefE(view.id),to=q?base+'/s/'+enc(q):base;
   if(to===location.hash)return;
   /* typing further changes the results on screen instead of adding history */
-  if(location.hash.startsWith(base+'/s/')&&q){history.replaceState(null,'',to);route().then(()=>qbox.focus())}else location.hash=to;
+  if(location.hash.startsWith(base+'/s/')&&q){history.replaceState(history.state,'',to);route().then(()=>qbox.focus())}else location.hash=to;
 }
 
 /* ---- tabs and sidebar ---- */
@@ -363,8 +373,13 @@ async function wipe(){
   tabs=[];saveUi();go('');
 }
 
+function buzz(){
+  const ms=+S.vib||0;if(!ms)return;
+  try{if(window.hgSave&&hgSave.pulse)hgSave.pulse(ms);else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}
+}
+document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest&&e.target.closest('button,summary,select,input[type=checkbox],a,[data-a],[data-go],[data-dir],[data-close],[data-forget],.g-pic'))buzz()},true);
 const ACT={
-  home:()=>go(''),sidebar:()=>setSb(!sbOpen),openfile:pick,openfolder:()=>$('#fd').click(),
+  back,home:()=>go(''),sidebar:()=>setSb(!sbOpen),openfile:pick,openfolder:()=>$('#fd').click(),
   find:()=>{if(!view){if(lib.length)go(hrefE(lib[0].id));else return toast('Open an export first')}setTimeout(()=>{menuClose();qbox.focus()},60)},
   mainmenu:()=>menuOpen('main'),menuclose:menuClose,about:()=>menuOpen('about'),
   thset:v=>{th=v;applyTh();FX.sync()},
@@ -400,6 +415,7 @@ document.addEventListener('change',e=>{
   if(t.id==='accc')return themeList();
   const k=t.dataset.k;if(!k)return;
   S[k]=t.type==='checkbox'?t.checked:t.value;
+  if(k==='vib')buzz();
   if(k==='fxstyle'||k==='fxlines')S.paper='none';
   saveS();
   if(k==='keep'&&!S.keep){quiet(tx('list','readwrite',o=>o.clear()));quiet(tx('data','readwrite',o=>o.clear()));toast('Kept chats removed from this browser')}
@@ -414,7 +430,10 @@ addEventListener('keydown',e=>{
   else if((e.ctrlKey||e.metaKey)&&e.key==='f'&&view&&!e.shiftKey){e.preventDefault();ACT.find()}
 });
 addEventListener('scroll',()=>{$('#up').style.display=scrollY>700?'block':'none'},{passive:true});
-addEventListener('hashchange',route);
+addEventListener('hashchange',()=>{
+  if(history.state&&history.state.n!==undefined)step=history.state.n;else history.replaceState({n:++step},'');
+  route();
+});
 addEventListener('resize',setHH);
 /* dropping an export on the page opens it */
 addEventListener('dragover',e=>e.preventDefault());

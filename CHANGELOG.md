@@ -2,6 +2,18 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [1.2.0] - 2026-12-30
+
+### Fixed
+- A chat showed its title but no messages when a list had a blank line between items. A message that cannot be formatted is now shown as plain text.
+
+### Added
+- Back button while reading a chat or search results.
+- Vibration on tap: off, light, medium or strong (Settings, Layout).
+
+### Changed
+- Default look is Neon with Waves. Icons use the neon color.
+
 ## [1.1.0] - 2026-12-30
 
 No terminal needed, and the look of HIKARI ./DESK.

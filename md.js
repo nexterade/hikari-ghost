@@ -42,7 +42,7 @@ window.md=(()=>{
       if((m=l.match(ITEM))&&depth<6){
         const base=m[1].length,ordered=/\d/.test(m[2]),items=[],from=ordered?parseInt(m[2],10):1;
         while(i<L.length){
-          const x=L[i],n=x.match(ITEM);
+          const x=L[i];let n=x.match(ITEM);
           if(n&&n[1].length<=base){if(n[1].length<base||/\d/.test(n[2])!==ordered)break;items.push([n[3]]);i++}
           else if(!x.trim()){const next=L[i+1]||'';if(/^\s/.test(next)&&next.trim()){items[items.length-1].push('');i++}else if((n=next.match(ITEM))&&n[1].length>=base)i++;else break}
           else if(/^\s/.test(x)){items[items.length-1].push(x.slice(Math.min(x.match(/^\s*/)[0].length,base+(ordered?3:2))));i++}

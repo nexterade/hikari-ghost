@@ -46,3 +46,5 @@
 @font-face{font-family:"HG Roboto";font-weight:700;font-display:swap;src:url(fonts/roboto-700.woff) format("woff")}
 @font-face{font-family:"HG Mono";font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono-400.woff) format("woff")}
 @font-face{font-family:"HG Mono";font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-700.woff) format("woff")}
+#out .g-back{position:sticky;top:calc(var(--hh,90px) + 8px);z-index:5;margin:0 0 4px;pointer-events:none}
+.g-back button{pointer-events:auto;min-height:40px;padding:6px 16px;border-radius:999px;background:var(--card);box-shadow:0 6px 18px #0005;font-weight:700}

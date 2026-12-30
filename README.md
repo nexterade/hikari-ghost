@@ -2,8 +2,8 @@
 <h1 align="center">HIKARI ./GHOST</h1>
 <p align="center">Read your ChatGPT export on your own device.</p>
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-c5ee34?style=flat-square" alt="version 1.1.0">
-  <img src="https://img.shields.io/badge/license-MIT-c5ee34?style=flat-square" alt="MIT">
+  <img src="https://img.shields.io/badge/version-1.2.0-ff2a93?style=flat-square" alt="version 1.2.0">
+  <img src="https://img.shields.io/badge/license-MIT-ff2a93?style=flat-square" alt="MIT">
 </p>
 
 A data export can be hundreds of megabytes, and the `chat.html` inside it struggles on a phone. GHOST reads the zip as it is, right in the browser, and only draws the chat you open. No terminal, no server, no upload.
@@ -66,7 +66,7 @@ See [SECURITY.md](SECURITY.md).
 
 ```sh
 python -m unittest discover -s tests -v
-node --test tests/test_export.mjs
+node --test tests/test_export.mjs tests/test_md.mjs
 python build.py          # rebuilds ghost.html after any change to the page
 ```
 
